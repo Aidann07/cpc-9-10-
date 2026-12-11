@@ -3,13 +3,6 @@
 Node.js + Express 5 + EJS + SQLite (`node:sqlite`) негізіндегі веб-қызмет.
 СӨЖ №1 жобасының жалғасы: JWT аутентификациясы, Admin/User рөлдері (RBAC), сыртқы API интеграциясы, Swagger құжаттамасы, Postman тесттері және Render-ге жариялау.
 
-| | Сілтеме |
-|---|---|
-| Жарияланған сайт | `https://<сіздің-жобаңыз>.onrender.com` |
-| Swagger (API Docs) | `https://<сіздің-жобаңыз>.onrender.com/api-docs` |
-| OpenAPI JSON | `/openapi.json` |
-| Postman Collection | `postman/SkyFlight.postman_collection.json` |
-
 ## Іске қосу (жергілікті)
 
 Node.js **22.13+** қажет.
