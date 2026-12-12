@@ -1,35 +1,37 @@
-const jwt = require('jsonwebtoken');
+// Браузер жағы: JWT токенін localStorage-та сақтау және API сұраныстарына қосу
+const Auth = {
+  get token() { try { return localStorage.getItem('sf_token'); } catch { return null; } },
+  get user() { try { return JSON.parse(localStorage.getItem('sf_user') || 'null'); } catch { return null; } },
+  save(token, user) { try { localStorage.setItem('sf_token', token); localStorage.setItem('sf_user', JSON.stringify(user)); } catch {} },
+  logout() { try { localStorage.removeItem('sf_token'); localStorage.removeItem('sf_user'); } catch {} location.href = '/'; }
+};
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-change-me';
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '2h';
-
-if (!process.env.JWT_SECRET) console.warn('⚠ JWT_SECRET орнатылмаған — тек жергілікті тексеруге арналған кілт қолданылады');
-
-function signToken(user) {
-  return jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+async function api(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  if (Auth.token) headers.Authorization = 'Bearer ' + Auth.token;
+  const r = await fetch(url, { ...options, headers });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && Auth.token) { try { localStorage.removeItem('sf_token'); localStorage.removeItem('sf_user'); } catch {} }
+  if (!r.ok) throw Object.assign(new Error(data.error || 'Сұраныс орындалмады'), { status: r.status });
+  return data;
 }
 
-// 401: токен жоқ немесе жарамсыз
-function authenticate(req, res, next) {
-  const header = req.headers.authorization || '';
-  const [scheme, token] = header.split(' ');
-  if (scheme !== 'Bearer' || !token) return res.status(401).json({ error: 'Токен берілмеген. Authorization: Bearer <token> қажет' });
-  try {
-    req.user = jwt.verify(token, JWT_SECRET);
-    next();
-  } catch (e) {
-    const msg = e.name === 'TokenExpiredError' ? 'Токен мерзімі өтті' : 'Токен жарамсыз';
-    return res.status(401).json({ error: msg });
+// Навигацияда кіру/шығу сілтемесін көрсету
+document.addEventListener('DOMContentLoaded', () => {
+  const nav = document.querySelector('header nav');
+  if (!nav) return;
+  const u = Auth.user;
+  const el = document.createElement('span');
+  el.className = 'nav-user';
+  if (u && Auth.token) {
+    el.innerHTML = '<span class="badge"></span><a href="#" id="logoutLink">Шығу</a>';
+    el.querySelector('.badge').textContent = u.full_name + ' · ' + (u.role === 'admin' ? 'Admin' : 'User');
+    el.querySelector('#logoutLink').addEventListener('click', e => { e.preventDefault(); Auth.logout(); });
+  } else {
+    el.innerHTML = '<a href="/login">Кіру / Тіркелу</a>';
   }
-}
-
-// 403: рөлі сәйкес келмейді (RBAC)
-function authorize(...roles) {
-  return (req, res, next) => {
-    if (!req.user) return res.status(401).json({ error: 'Алдымен жүйеге кіріңіз' });
-    if (!roles.includes(req.user.role)) return res.status(403).json({ error: 'Рұқсат жоқ: бұл әрекет тек ' + roles.join(', ') + ' рөліне рұқсат етілген' });
-    next();
-  };
-}
-
-module.exports = { signToken, authenticate, authorize };
+  nav.appendChild(el);
+  if (u && Auth.token && u.role === 'admin') { const ad = document.createElement('a'); ad.href = '/admin'; ad.textContent = 'Admin панель'; ad.className = 'nav-admin'; nav.insertBefore(ad, el); }
+  const docs = document.createElement('a'); docs.href = '/api-docs'; docs.textContent = 'API Docs'; nav.insertBefore(docs, el);
+});
